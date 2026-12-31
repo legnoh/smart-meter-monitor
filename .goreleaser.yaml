@@ -75,5 +75,5 @@ brews:
       system bin/"smart-meter-monitor", "start", "--config", config, "--check-config"
     repository:
       owner: legnoh
-      name: homebrew-tap
+      name: homebrew-etc
       branch: main

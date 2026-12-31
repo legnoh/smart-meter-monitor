@@ -43,7 +43,7 @@ macOS と Linux では、`port = "auto"` で RS-WSUHA-P の USB ID `0403:6015` �
 ## macOS・Linux で Homebrew サービスとして実行
 
 ```sh
-brew install legnoh/tap/smart-meter-monitor
+brew install legnoh/etc/smart-meter-monitor
 smart-meter-monitor init
 smart-meter-monitor ports
 ```
@@ -54,12 +54,12 @@ smart-meter-monitor ports
 
 ```sh
 smart-meter-monitor start --check-config
-brew services start legnoh/tap/smart-meter-monitor
-brew services info legnoh/tap/smart-meter-monitor
+brew services start legnoh/etc/smart-meter-monitor
+brew services info legnoh/etc/smart-meter-monitor
 tail -f "$(brew --prefix)/var/log/smart-meter-monitor.log"
 ```
 
-通常の `brew services start` はログイン時に起動するよう登録します。Linux では systemd のユーザーサービスが利用できる環境が必要です。設定変更後は `brew services restart legnoh/tap/smart-meter-monitor`、停止は `brew services stop legnoh/tap/smart-meter-monitor` を使います。[Homebrew のサービス仕様](https://docs.brew.sh/Manpage#services-subcommand)
+通常の `brew services start` はログイン時に起動するよう登録します。Linux では systemd のユーザーサービスが利用できる環境が必要です。設定変更後は `brew services restart legnoh/etc/smart-meter-monitor`、停止は `brew services stop legnoh/etc/smart-meter-monitor` を使います。[Homebrew のサービス仕様](https://docs.brew.sh/Manpage#services-subcommand)
 
 Linux 32ビット ARMv7 用の単一バイナリは [GitHub Releases](https://github.com/legnoh/smart-meter-monitor/releases) から取得できます。
 
@@ -72,4 +72,4 @@ go test ./...
 goreleaser release --snapshot --clean
 ```
 
-`v*` タグを push すると CI が GitHub Release を作成します。CI の成果物 `smart-meter-monitor-formula` に含まれる Ruby ファイルを、公開済みのリリースを確認してから [legnoh/homebrew-tap](https://github.com/legnoh/homebrew-tap) の `Formula/smart-meter-monitor.rb` に反映します。
+`v*` タグを push すると CI が GitHub Release を作成します。CI の成果物 `smart-meter-monitor-formula` に含まれる Ruby ファイルを、公開済みのリリースを確認してから [legnoh/homebrew-etc](https://github.com/legnoh/homebrew-etc) の `Formula/smart-meter-monitor.rb` に反映します。
