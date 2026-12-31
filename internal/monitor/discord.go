@@ -11,7 +11,7 @@ import (
 )
 
 var (
-	discord = &http.Client{
+	actionClient = &http.Client{
 		Timeout: 3 * time.Second,
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 			return http.ErrUseLastResponse
@@ -19,8 +19,7 @@ var (
 	}
 )
 
-func notify(ctx context.Context, client *http.Client, cfg config, watts int32, amps float64) error {
-	content := fmt.Sprintf("⚡ 使用電流の目安がしきい値を超えました\n約 %.1f A（瞬時電力 %d W、しきい値 %g A）", amps, watts, cfg.Threshold)
+func notify(ctx context.Context, client *http.Client, webhook, content string) error {
 	body, err := json.Marshal(struct {
 		Content         string `json:"content"`
 		AllowedMentions struct {
@@ -30,7 +29,7 @@ func notify(ctx context.Context, client *http.Client, cfg config, watts int32, a
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.Webhook+"?wait=true", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, webhook+"?wait=true", bytes.NewReader(body))
 	if err != nil {
 		return errors.New("Discord のリクエストを作成できませんでした")
 	}

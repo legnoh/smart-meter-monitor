@@ -26,8 +26,7 @@ func TestDiscordNotification(t *testing.T) {
 	}))
 	defer server.Close()
 
-	cfg := config{Webhook: server.URL, Threshold: 25}
-	if err := notify(context.Background(), server.Client(), cfg, 2600, 26); err != nil {
+	if err := notify(context.Background(), server.Client(), server.URL, "約 26.0 A"); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -26,7 +26,7 @@ func wait(ctx context.Context, delay time.Duration) bool {
 	}
 }
 
-func session(ctx context.Context, cfg config, notified *bool) error {
+func session(ctx context.Context, cfg config, threshold *thresholdState) error {
 	log := logger.Default
 	path := cfg.Port
 	auto := path == "auto"
@@ -74,16 +74,7 @@ func session(ctx context.Context, cfg config, notified *bool) error {
 		}
 		amps := float64(max(0, watts)) / cfg.Voltage
 		log.Info("瞬時電力を計測しました", "watts", watts, "amps", amps)
-		if amps <= cfg.Threshold {
-			*notified = false
-		} else if !*notified {
-			if err := notify(ctx, discord, cfg, watts, amps); err != nil {
-				log.Warn("Discord 通知に失敗しました", "error", err)
-			} else {
-				*notified = true
-				log.Info("Discord に通知しました")
-			}
-		}
+		threshold.check(ctx, actionClient, natureRemoAPI, cfg, watts, amps)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -106,9 +97,9 @@ func Run(ctx context.Context, path string, check bool) error {
 		return nil
 	}
 	log := logger.Default
-	notified := false
+	var threshold thresholdState
 	for ctx.Err() == nil {
-		err := session(ctx, cfg, &notified)
+		err := session(ctx, cfg, &threshold)
 		if ctx.Err() != nil {
 			break
 		}

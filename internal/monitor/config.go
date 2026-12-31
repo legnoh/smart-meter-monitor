@@ -16,19 +16,22 @@ import (
 )
 
 type config struct {
-	USBSerial     string  `toml:"usb_serial"`
-	Port          string  `toml:"port"`
-	RouteID       string  `toml:"route_id"`
-	RoutePassword string  `toml:"route_password"`
-	Webhook       string  `toml:"discord_webhook"`
-	Threshold     float64 `toml:"threshold_amps"`
-	Voltage       float64 `toml:"voltage"`
-	RTSCTS        bool    `toml:"rtscts"`
-	HexPayload    bool    `toml:"hex_payload"`
+	USBSerial     string            `toml:"usb_serial"`
+	Port          string            `toml:"port"`
+	RouteID       string            `toml:"route_id"`
+	RoutePassword string            `toml:"route_password"`
+	Webhook       string            `toml:"discord_webhook"`
+	Threshold     float64           `toml:"threshold_amps"`
+	Voltage       float64           `toml:"voltage"`
+	RTSCTS        bool              `toml:"rtscts"`
+	HexPayload    bool              `toml:"hex_payload"`
+	NatureRemo    *natureRemoConfig `toml:"nature_remo"`
 }
 
 var (
 	passwordPattern = regexp.MustCompile(`^[!-~]{12}$`)
+	remoApplianceID = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
+	remoToken       = regexp.MustCompile(`^[!-~]+$`)
 	webhookPath     = regexp.MustCompile(`^/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$`)
 )
 
@@ -52,6 +55,14 @@ func loadConfig(path string) (config, error) {
 		return cfg, errors.New("threshold_amps と voltage に正の有限値を指定してください")
 	case cfg.RTSCTS:
 		return cfg, errors.New("Go 版ではモジュールの RTS/CTS を無効にし、rtscts = false にしてください")
+	}
+	if cfg.NatureRemo != nil {
+		if !remoApplianceID.MatchString(cfg.NatureRemo.ApplianceID) {
+			return cfg, errors.New("nature_remo.appliance_id にエアコンの家電 ID を指定してください")
+		}
+		if !remoToken.MatchString(cfg.NatureRemo.Token) {
+			return cfg, errors.New("nature_remo.token に Nature Remo のアクセストークンを指定してください")
+		}
 	}
 	u, err := url.Parse(cfg.Webhook)
 	if err != nil || u.Scheme != "https" || (u.Host != "discord.com" && u.Host != "discordapp.com") ||

@@ -11,3 +11,8 @@ voltage = 100.0
 rtscts = false
 # ERXUDP が16進テキスト出力の場合は true
 hex_payload = false
+
+# しきい値超過時に Nature Remo でエアコンをオフにする場合だけ設定
+# [nature_remo]
+# appliance_id = "00000000-0000-0000-0000-000000000000"
+# token = "REPLACE_ME"
