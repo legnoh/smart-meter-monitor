@@ -19,10 +19,16 @@ smart-meter-monitor init
 smart-meter-monitor start --check-config
 brew services start legnoh/etc/smart-meter-monitor
 brew services info legnoh/etc/smart-meter-monitor
-tail -f "$(brew --prefix)/var/log/smart-meter-monitor.log"
+tail -F "$(brew --prefix)/var/log/smart-meter-monitor.log"
 ```
 
 通常の `brew services start` はログイン時に起動するよう登録します。Linux では systemd のユーザーサービスが利用できる環境が必要です。設定変更後は `brew services restart legnoh/etc/smart-meter-monitor`、停止は `brew services stop legnoh/etc/smart-meter-monitor` を使います。[Homebrew のサービス仕様](https://docs.brew.sh/Manpage#services-subcommand)
+
+### ログのローテーション
+
+Homebrew サービスのアプリログは `$(brew --prefix)/var/log/smart-meter-monitor.log` に出力します。Timberjack がファイルのサイズを基準に約 10 MiB で切り替え、バックアップを最大3世代 gzip 圧縮で保持します。起動エラーなどの標準出力・標準エラーは同じディレクトリの `smart-meter-monitor-service.log` に記録されます。
+
+手動起動でも、既存のディレクトリを指定して `smart-meter-monitor start --log-file /path/to/smart-meter-monitor.log` を実行すると自動ローテーションを使えます。同じログファイルを複数のプロセスから同時に使用しないでください。
 
 ## 設定ファイル
 

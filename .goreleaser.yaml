@@ -65,10 +65,11 @@ brews:
     extra_install: |
       (etc/"smart-meter-monitor").install "config.example.toml"
     service: |
-      run [opt_bin/"smart-meter-monitor", "start", "--config", etc/"smart-meter-monitor/config.toml"]
+      run [opt_bin/"smart-meter-monitor", "start", "--config", etc/"smart-meter-monitor/config.toml",
+           "--log-file", var/"log/smart-meter-monitor.log"]
       keep_alive true
-      log_path var/"log/smart-meter-monitor.log"
-      error_log_path var/"log/smart-meter-monitor.log"
+      log_path var/"log/smart-meter-monitor-service.log"
+      error_log_path var/"log/smart-meter-monitor-service.log"
     test: |
       config = testpath/"config.toml"
       system bin/"smart-meter-monitor", "init", "--config", config

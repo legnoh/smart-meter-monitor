@@ -84,7 +84,7 @@ func session(ctx context.Context, cfg config, threshold *thresholdState) error {
 	return ctx.Err()
 }
 
-func Run(ctx context.Context, path string, check bool) error {
+func Run(ctx context.Context, path, logFile string, check bool) error {
 	cfg, err := loadConfig(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("%w。先に init を実行してください", err)
@@ -95,6 +95,19 @@ func Run(ctx context.Context, path string, check bool) error {
 	if check {
 		fmt.Println("設定ファイルの形式は正常です")
 		return nil
+	}
+	if logFile != "" {
+		stderrLogger := logger.Default
+		writer, err := logger.OpenRotating(logFile)
+		if err != nil {
+			return fmt.Errorf("ログファイルを開けません: %w", err)
+		}
+		defer func() {
+			logger.Default = stderrLogger
+			if err := writer.Close(); err != nil {
+				stderrLogger.Warn("ログファイルを閉じられませんでした", "error", err)
+			}
+		}()
 	}
 	log := logger.Default
 	var threshold thresholdState

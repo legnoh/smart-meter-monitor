@@ -12,6 +12,7 @@ import (
 type StartCmd struct {
 	Config      string `help:"設定ファイルのパス。"`
 	CheckConfig bool   `help:"設定ファイルを検証して終了します。"`
+	LogFile     string `help:"自動ローテーションするログファイルのパス。"`
 	ListPorts   bool   `hidden:""`
 }
 
@@ -29,7 +30,7 @@ func (c StartCmd) Run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return monitor.Run(ctx, path, c.CheckConfig)
+	return monitor.Run(ctx, path, c.LogFile, c.CheckConfig)
 }
 
 // LegacyStartCmd preserves pre-subcommand CLI invocations and their default path.
