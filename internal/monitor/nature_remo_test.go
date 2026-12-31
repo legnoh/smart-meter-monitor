@@ -72,3 +72,37 @@ func TestThresholdAirconOffAndNotifications(t *testing.T) {
 	check(26, 3, 3, 3) // Re-arm after a below-threshold measurement.
 	check(27, 3, 3, 3) // No repeated requests during the same event.
 }
+
+func TestMultipleRemoTargetsRetryIndependently(t *testing.T) {
+	requests := make(map[string]int)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests[r.URL.Path]++
+		if r.URL.Path == "/signals/off/send" && requests[r.URL.Path] == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+	}))
+	defer server.Close()
+
+	cfg := config{Threshold: 25, Webhook: server.URL + "/webhook", NatureRemo: &natureRemoConfig{
+		Token: "test-token",
+		Targets: []remoTarget{
+			{Name: "リビング", ApplianceID: "ac1"},
+			{Name: "寝室", ApplianceID: "ac2"},
+			{Name: "照明", SignalID: "off"},
+		},
+	}}
+	var state thresholdState
+	for range 3 {
+		state.check(context.Background(), server.Client(), server.URL, cfg, 2600, 26)
+	}
+	for path, want := range map[string]int{
+		"/appliances/ac1/aircon_settings": 1,
+		"/appliances/ac2/aircon_settings": 1,
+		"/signals/off/send":               2,
+		"/webhook":                        4,
+	} {
+		if got := requests[path]; got != want {
+			t.Errorf("%s got %d requests, want %d", path, got, want)
+		}
+	}
+}

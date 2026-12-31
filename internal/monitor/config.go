@@ -30,7 +30,7 @@ type config struct {
 
 var (
 	passwordPattern = regexp.MustCompile(`^[!-~]{12}$`)
-	remoApplianceID = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
+	remoID          = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 	remoToken       = regexp.MustCompile(`^[!-~]+$`)
 	webhookPath     = regexp.MustCompile(`^/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$`)
 )
@@ -57,8 +57,27 @@ func loadConfig(path string) (config, error) {
 		return cfg, errors.New("Go 版ではモジュールの RTS/CTS を無効にし、rtscts = false にしてください")
 	}
 	if cfg.NatureRemo != nil {
-		if !remoApplianceID.MatchString(cfg.NatureRemo.ApplianceID) {
-			return cfg, errors.New("nature_remo.appliance_id にエアコンの家電 ID を指定してください")
+		if cfg.NatureRemo.ApplianceID != "" && len(cfg.NatureRemo.Targets) != 0 {
+			return cfg, errors.New("nature_remo.appliance_id と nature_remo.targets はどちらか一方を指定してください")
+		}
+		targets := cfg.NatureRemo.targets()
+		if len(targets) == 0 {
+			return cfg, errors.New("Nature Remo の操作対象を1台以上指定してください")
+		}
+		seen := make(map[string]bool)
+		for _, target := range targets {
+			if (target.ApplianceID == "") == (target.SignalID == "") {
+				return cfg, errors.New("各 nature_remo.targets には appliance_id または signal_id を1つ指定してください")
+			}
+			id := target.ApplianceID + target.SignalID
+			if !remoID.MatchString(id) || strings.TrimSpace(target.Name) == "" || len([]rune(target.Name)) > 100 {
+				return cfg, errors.New("Nature Remo の対象名（100文字以内）と正しい家電 ID または信号 ID を指定してください")
+			}
+			key := strings.ToLower(id)
+			if seen[key] {
+				return cfg, errors.New("Nature Remo の操作対象 ID が重複しています")
+			}
+			seen[key] = true
 		}
 		if !remoToken.MatchString(cfg.NatureRemo.Token) {
 			return cfg, errors.New("nature_remo.token に Nature Remo のアクセストークンを指定してください")

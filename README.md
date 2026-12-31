@@ -49,22 +49,32 @@ Linux で `/dev/serial/by-id/` に対象のリンクがあれば、抜き差し�
 - 通知の送信が失敗すると、次の計測でも超過していれば再試行します。メーターとの通信が途切れた場合は再接続します。
 - 2600 W を 100 V で換算すると 26 A です。力率や各相の実測電流は反映されません。逆潮流時は買電側の電流を 0 A として扱います。[ラトックシステムのBルート通信資料](https://www.ratocsystems.com/sol/wp-content/uploads/2023/07/wsuha_broute.pdf)
 
-## しきい値を超えたら Nature Remo でエアコンをオフにする
+## しきい値を超えたら Nature Remo で家電をオフにする
 
-Nature Remo アプリにエアコンとして登録した機器を1台指定できます。[Nature のポータル](https://home.nature.global/)でアクセストークンを発行します。端末で `NATURE_REMO_TOKEN` にトークンを設定し、Cloud API の `GET /1/appliances` で対象家電の `id` を確認します。`type` が `AC` の項目にある `id` を使います。[Nature Remo Cloud API](https://developer.nature.global/)
+[Nature のポータル](https://home.nature.global/)でアクセストークンを発行し、Cloud API の `GET /1/appliances` で対象を確認します。エアコンには家電の `id`、個別に登録した OFF ボタンには `signals[].id` を使います。ON/OFF を切り替える共通ボタンを指定すると、すでにオフの場合にオンになるため、専用の OFF 信号を登録してください。[Nature Remo Cloud API](https://developer.nature.global/)
 
 ```sh
-curl -fsS -H "Authorization: Bearer ${NATURE_REMO_TOKEN:?アクセストークンを設定してください}" \
-  https://api.nature.global/1/appliances |
-  jq -r '.[] | select(.type == "AC") | [.nickname, .id] | @tsv'
+curl -fsS -H "Authorization: Bearer ${NATURE_REMO_TOKEN:?アクセストークンを設定してください}" https://api.nature.global/1/appliances |
+  jq -r '.[] | .nickname as $name | (if .type == "AC" then [$name, "appliance_id", .id] else empty end), (.signals[]? | [$name, .name, .id]) | @tsv'
 ```
 
-`config.toml` の末尾に以下を追加し、設定チェック後にサービスを再起動します。既存の設定を更新する場合も、`init` をやり直す必要はありません。
+`config.toml` の末尾に設定します。操作対象の数だけ `[[nature_remo.targets]]` を追加し、各対象に `appliance_id` と `signal_id` のどちらか一方を指定します。`name` は Discord に表示される名前です。従来の `[nature_remo]` 直下の `appliance_id` は単体設定として引き続き使えます。複数台形式に移行するときは、その行を対象のテーブルへ移します。
 
 ```toml
 [nature_remo]
-appliance_id = "エアコンの家電 ID"
 token = "Nature Remo のアクセストークン"
+
+[[nature_remo.targets]]
+name = "リビングのエアコン"
+appliance_id = "00000000-0000-0000-0000-000000000001"
+
+[[nature_remo.targets]]
+name = "寝室のエアコン"
+appliance_id = "00000000-0000-0000-0000-000000000002"
+
+[[nature_remo.targets]]
+name = "リビングの照明"
+signal_id = "00000000-0000-0000-0000-000000000003"
 ```
 
 ```sh
@@ -72,7 +82,7 @@ smart-meter-monitor start --check-config
 brew services restart legnoh/etc/smart-meter-monitor
 ```
 
-しきい値を超えると、通常の Discord 通知に加え、指定したエアコンへ電源オフ指示を送ります。Nature Remo API が指示を受け付けたときに、その旨を Discord に通知します。赤外線が届き、実際にエアコンが停止したかは API から確認できません。オフ指示が失敗した場合は超過中の次回計測で再試行し、成功した指示は電流がしきい値以下に戻るまで繰り返しません。
+しきい値を超えると、通常の Discord 通知に加え、指定した家電へ電源オフ指示を送ります。Nature Remo API が指示を受け付けた家電の名前を Discord に通知します。赤外線が届いて停止したかは API から確認できません。超過中は失敗した家電だけを次回計測で再試行します。
 
 ## Linux で `/dev/ttyUSB0` が `Permission denied` になる場合
 
