@@ -73,3 +73,5 @@ goreleaser release --snapshot --clean
 ```
 
 `v*` タグを push すると CI が GitHub Release を作成します。CI の成果物 `smart-meter-monitor-formula` に含まれる Ruby ファイルを、公開済みのリリースを確認してから [legnoh/homebrew-etc](https://github.com/legnoh/homebrew-etc) の `Formula/smart-meter-monitor.rb` に反映します。
+
+Linux 用 bottle は [homebrew-etc の Bottle smart-meter-monitor ワークフロー](https://github.com/legnoh/homebrew-etc/actions/workflows/bottle-smart-meter-monitor.yml) で x86_64 と ARM64 向けに作成します。formula を対象バージョンに更新してからワークフローを実行し、生成された bottle をアプリの同じバージョンの GitHub Release へアップロードします。生成されたチェックサムを formula の `bottle do` に反映すると、利用者はビルドツールなしでインストールできます。
