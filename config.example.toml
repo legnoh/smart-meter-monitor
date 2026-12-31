@@ -1,0 +1,11 @@
+port = "/dev/cu.usbserial-XXXX"
+route_id = "00000000000000000000000000000000"
+route_password = "REPLACE_ME12"
+discord_webhook = "https://discord.com/api/webhooks/000000000000000000/REPLACE_ME"
+threshold_amps = 25.0
+voltage = 100.0
+
+# Go 版ではモジュール側の RTS/CTS を無効にする
+rtscts = false
+# ERXUDP が16進テキスト出力の場合は true
+hex_payload = false

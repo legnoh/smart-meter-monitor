@@ -1,0 +1,10 @@
+module smart-meter-monitor
+
+go 1.27.4
+
+require (
+	github.com/pelletier/go-toml/v2 v2.2.4
+	go.bug.st/serial v1.8.0
+)
+
+require golang.org/x/sys v0.43.0 // indirect
