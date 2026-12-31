@@ -1,0 +1,79 @@
+version: 2
+
+project_name: smart-meter-monitor
+dist: dist/goreleaser
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: desktop
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    env:
+      - CGO_ENABLED=0
+  - id: linux-armv7
+    goos: [linux]
+    goarch: [arm]
+    goarm: ['7']
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    env:
+      - CGO_ENABLED=0
+
+archives:
+  - id: desktop
+    ids: [desktop]
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}-{{ .Os }}-{{ .Arch }}"
+    files:
+      - src: internal/monitor/config.example.toml
+        strip_parent: true
+  - id: linux-armv7
+    ids: [linux-armv7]
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}-linux-armv7"
+    files:
+      - src: internal/monitor/config.example.toml
+        strip_parent: true
+
+checksum:
+  name_template: SHA256SUMS
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - '^docs:'
+      - '^test:'
+
+brews:
+  - ids: [desktop]
+    commit_author:
+      name: goreleaserbot
+      email: bot@goreleaser.com
+    commit_msg_template: "Brew formula update for {{ .ProjectName }} version {{ .Tag }}"
+    directory: Formula
+    homepage: https://github.com/legnoh/smart-meter-monitor
+    description: Wi-SUN B-route smart meter monitor with Discord alerts
+    skip_upload: true
+    extra_install: |
+      (etc/"smart-meter-monitor").install "config.example.toml"
+    service: |
+      run [opt_bin/"smart-meter-monitor", "start", "--config", etc/"smart-meter-monitor/config.toml"]
+      keep_alive true
+      log_path var/"log/smart-meter-monitor.log"
+      error_log_path var/"log/smart-meter-monitor.log"
+    test: |
+      config = testpath/"config.toml"
+      system bin/"smart-meter-monitor", "init", "--config", config
+      system bin/"smart-meter-monitor", "start", "--config", config, "--check-config"
+    repository:
+      owner: legnoh
+      name: homebrew-tap
+      branch: main

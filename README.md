@@ -8,7 +8,7 @@ RS-WSUHA-P、送配電会社から発行された Bルート認証 ID とパス�
 
 ```sh
 CGO_ENABLED=0 go build -trimpath -o smart-meter-monitor .
-./smart-meter-monitor --list-ports
+./smart-meter-monitor ports
 ./smart-meter-monitor init
 ```
 
@@ -40,7 +40,7 @@ CGO_ENABLED=0 go build -trimpath -o smart-meter-monitor .
 ```sh
 brew install legnoh/tap/smart-meter-monitor
 smart-meter-monitor init
-smart-meter-monitor --list-ports
+smart-meter-monitor ports
 ```
 
 `$(brew --prefix)/etc/smart-meter-monitor/config.toml` にポート、Bルート認証情報、Discord Webhook URL を入力します。Linux で `/dev/serial/by-id/` に対象のリンクがあれば、抜き差しに備えてそのパスを `port` に指定できます。Linux ではサービスを起動するユーザーにポートの読み書き権限が必要です。Debian や Ubuntu でポートのグループが `dialout` の場合は、ユーザーをそのグループに追加し、ログインし直します。
@@ -57,3 +57,14 @@ tail -f "$(brew --prefix)/var/log/smart-meter-monitor.log"
 通常の `brew services start` はログイン時に起動するよう登録します。Linux では systemd のユーザーサービスが利用できる環境が必要です。設定変更後は `brew services restart legnoh/tap/smart-meter-monitor`、停止は `brew services stop legnoh/tap/smart-meter-monitor` を使います。[Homebrew のサービス仕様](https://docs.brew.sh/Manpage#services-subcommand)
 
 Linux 32ビット ARMv7 用の単一バイナリは [GitHub Releases](https://github.com/legnoh/smart-meter-monitor/releases) から取得できます。
+
+## 開発とリリース
+
+CLI の定義は `main.go` と `cmd/`、監視処理と設定ファイルのひな形は `internal/monitor/` にあります。`--debug` または `DEBUG=true` でデバッグログを有効にできます。
+
+```sh
+go test ./...
+goreleaser release --snapshot --clean
+```
+
+`v*` タグを push すると CI が GitHub Release を作成します。CI の成果物 `smart-meter-monitor-formula` に含まれる Ruby ファイルを、公開済みのリリースを確認してから [legnoh/homebrew-tap](https://github.com/legnoh/homebrew-tap) の `Formula/smart-meter-monitor.rb` に反映します。

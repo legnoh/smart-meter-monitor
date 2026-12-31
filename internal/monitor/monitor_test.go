@@ -1,4 +1,4 @@
-package main
+package monitor
 
 import (
 	"context"
@@ -34,7 +34,7 @@ func TestDiscordNotification(t *testing.T) {
 
 func TestInitConfig(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "smart-meter-monitor", "config.toml")
-	created, err := initConfig(path)
+	created, err := InitConfig(path)
 	if !created || err != nil {
 		t.Fatalf("initConfig = %t, %v", created, err)
 	}
@@ -52,7 +52,7 @@ func TestInitConfig(t *testing.T) {
 	if err := os.WriteFile(path, []byte(existing), 0600); err != nil {
 		t.Fatal(err)
 	}
-	created, err = initConfig(path)
+	created, err = InitConfig(path)
 	if created || err != nil {
 		t.Fatalf("repeat initConfig = %t, %v", created, err)
 	}

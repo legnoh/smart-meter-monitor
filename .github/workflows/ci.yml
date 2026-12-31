@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Run tests
+        run: go test ./... && go vet ./...
+
+      - name: Run GoReleaser Build
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: v2.20.4
+          args: release --snapshot --clean
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Build and create GitHub Release
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: v2.20.4
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Upload generated Homebrew formula
+        uses: actions/upload-artifact@v7
+        with:
+          name: smart-meter-monitor-formula
+          path: dist/goreleaser/homebrew/Formula/smart-meter-monitor.rb
+          if-no-files-found: error
