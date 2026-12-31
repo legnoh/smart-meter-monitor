@@ -1,7 +1,10 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
+
+	"github.com/legnoh/smart-meter-monitor/internal/usbserial"
 
 	"go.bug.st/serial"
 )
@@ -21,8 +24,20 @@ func ListPorts() error {
 	return nil
 }
 
-type PortsCmd struct{}
+type PortsCmd struct {
+	USB bool `help:"RS-WSUHA-P の候補と USB シリアル番号を表示します。"`
+}
 
-func (PortsCmd) Run() error {
-	return ListPorts()
+func (c PortsCmd) Run() error {
+	if !c.USB {
+		return ListPorts()
+	}
+	adapters, err := usbserial.Adapters(context.Background())
+	if err != nil {
+		return err
+	}
+	for _, adapter := range adapters {
+		fmt.Printf("%s\t%s\n", adapter.Path, adapter.Serial)
+	}
+	return nil
 }

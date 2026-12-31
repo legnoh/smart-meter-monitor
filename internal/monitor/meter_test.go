@@ -57,3 +57,25 @@ func TestMeterTranscript(t *testing.T) {
 		})
 	}
 }
+
+func TestIdentify(t *testing.T) {
+	for _, tc := range []struct {
+		reply string
+		ok    bool
+	}{
+		{"SKVER\r\nEVER 1.5.2\r\nOK\r\n", true},
+		{"OK\r\n", false},
+		{"FAIL ER04\r\n", false},
+	} {
+		port := &transcriptPort{input: strings.NewReader(tc.reply)}
+		m := &meter{ctx: context.Background(), port: port}
+		m.source = &serialReader{meter: m}
+		m.reader = bufio.NewReader(m.source)
+		if err := m.identify(); (err == nil) != tc.ok {
+			t.Errorf("identify reply %q = %v", tc.reply, err)
+		}
+		if got := port.output.String(); got != "SKVER\r\n" {
+			t.Errorf("identify sent %q", got)
+		}
+	}
+}

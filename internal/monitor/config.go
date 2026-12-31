@@ -16,6 +16,7 @@ import (
 )
 
 type config struct {
+	USBSerial     string  `toml:"usb_serial"`
 	Port          string  `toml:"port"`
 	RouteID       string  `toml:"route_id"`
 	RoutePassword string  `toml:"route_password"`

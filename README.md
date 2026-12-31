@@ -4,7 +4,7 @@ RS-WSUHA-P を使い、Wi-SUN Bルートで瞬時電力（ECHONET Lite E7）を1
 
 ## 準備
 
-RS-WSUHA-P、送配電会社から発行された Bルート認証 ID とパスワード、Discord のチャンネル設定で発行した Webhook URL が必要です。macOS では、接続前後のシリアルポートを比べて対象を特定できます。[ラトックシステムのスタートガイド](https://www.ratocsystems.com/dlmanual/wisun/wsuha_startguide/)
+RS-WSUHA-P、送配電会社から発行された Bルート認証 ID とパスワード、Discord のチャンネル設定で発行した Webhook URL が必要です。[ラトックシステムのスタートガイド](https://www.ratocsystems.com/dlmanual/wisun/wsuha_startguide/)
 
 ```sh
 CGO_ENABLED=0 go build -trimpath -o smart-meter-monitor .
@@ -14,7 +14,8 @@ CGO_ENABLED=0 go build -trimpath -o smart-meter-monitor .
 
 | 設定 | 内容 |
 | --- | --- |
-| `port` | USB アダプターのシリアルポート。macOS は `/dev/cu.usbserial-XXXX`、Linux は `/dev/ttyUSB0` など |
+| `port` | `"auto"` で USB アダプターを自動検出します。ポートを固定する場合は macOS の `/dev/cu.usbserial-XXXX`、Linux の `/dev/ttyUSB0` などを指定します。 |
+| `usb_serial` | 自動検出で USB シリアル番号を指定します。同じ USB ID の機器が複数ある場合に使います。 |
 | `route_id` / `route_password` | Bルート認証 ID とパスワード |
 | `discord_webhook` | Discord の Webhook URL |
 | `threshold_amps` | 通知する電流のしきい値（A）。例は 25 A |
@@ -28,6 +29,10 @@ CGO_ENABLED=0 go build -trimpath -o smart-meter-monitor .
 ./smart-meter-monitor start --check-config
 ./smart-meter-monitor start
 ```
+
+macOS と Linux では、`port = "auto"` で RS-WSUHA-P の USB ID `0403:6015` に一致するポートを探し、Bルート認証の前に `SKVER` への応答を確認します。USB を挿し直した場合は、次の再接続時にポートを探し直します。既存の設定で使う場合は `port` を `"auto"` に変更してください。
+
+同じ USB ID の候補が複数ある場合は、`smart-meter-monitor ports --usb` に表示される USB シリアル番号を `usb_serial = "XXXXXXXX"` の形式で指定します。ポートを固定する場合は `port` にデバイスパスを指定できます。
 
 `start` はフォアグラウンドで監視を続けます。Homebrew 以外でインストールした場合、既定の設定先は macOS では `~/Library/Application Support/smart-meter-monitor/config.toml`、Linux では `${XDG_CONFIG_HOME:-$HOME/.config}/smart-meter-monitor/config.toml` です。別の設定先を使う場合は `init` と `start` の両方に `--config PATH` を指定します。作業ディレクトリの既存の設定は `start --config ./config.toml` で引き続き利用できます。
 
@@ -43,7 +48,7 @@ smart-meter-monitor init
 smart-meter-monitor ports
 ```
 
-`$(brew --prefix)/etc/smart-meter-monitor/config.toml` にポート、Bルート認証情報、Discord Webhook URL を入力します。Linux で `/dev/serial/by-id/` に対象のリンクがあれば、抜き差しに備えてそのパスを `port` に指定できます。Linux ではサービスを起動するユーザーにポートの読み書き権限が必要です。Debian や Ubuntu でポートのグループが `dialout` の場合は、ユーザーをそのグループに追加し、ログインし直します。
+`$(brew --prefix)/etc/smart-meter-monitor/config.toml` に Bルート認証情報と Discord Webhook URL を入力します。Linux で `/dev/serial/by-id/` に対象のリンクがあれば、抜き差しに備えてそのパスを `port` に指定できます。Linux ではサービスを起動するユーザーにポートの読み書き権限が必要です。Debian や Ubuntu でポートのグループが `dialout` の場合は、ユーザーをそのグループに追加し、ログインし直します。
 
 手動で監視を実行している場合は終了してから、サービスを起動します。
 

@@ -269,3 +269,26 @@ func decodeWatts(payload []byte, tid uint16) (int32, bool, error) {
 	}
 	return value, true, nil
 }
+
+// identify verifies the protocol on a detected serial port before sending any credentials.
+func (m *meter) identify() error {
+	if err := m.send([]byte("SKVER\r\n")); err != nil {
+		return err
+	}
+	versionSeen := false
+	return m.receive(3*time.Second, func(line string, _ []byte) (bool, error) {
+		if strings.HasPrefix(line, "FAIL") {
+			return false, errors.New("SKVER が拒否されました")
+		}
+		if line == "OK" {
+			if !versionSeen {
+				return false, errors.New("SKVER のバージョン応答がありません")
+			}
+			return true, nil
+		}
+		if version, ok := strings.CutPrefix(line, "EVER "); ok && version != "" {
+			versionSeen = true
+		}
+		return false, nil
+	})
+}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/legnoh/smart-meter-monitor/internal/logger"
+	"github.com/legnoh/smart-meter-monitor/internal/usbserial"
 	"go.bug.st/serial"
 )
 
@@ -27,9 +28,18 @@ func wait(ctx context.Context, delay time.Duration) bool {
 
 func session(ctx context.Context, cfg config, notified *bool) error {
 	log := logger.Default
-	port, err := serial.Open(cfg.Port, &serial.Mode{BaudRate: 115200})
+	path := cfg.Port
+	auto := path == "auto"
+	if auto {
+		adapter, err := usbserial.Find(ctx, cfg.USBSerial)
+		if err != nil {
+			return err
+		}
+		path = adapter.Path
+	}
+	port, err := serial.Open(path, &serial.Mode{BaudRate: 115200})
 	if err != nil {
-		return fmt.Errorf("シリアルポート %q を開けません: %w", cfg.Port, err)
+		return fmt.Errorf("シリアルポート %q を開けません: %w", path, err)
 	}
 	defer port.Close()
 	if err := port.SetReadTimeout(200 * time.Millisecond); err != nil {
@@ -44,6 +54,12 @@ func session(ctx context.Context, cfg config, notified *bool) error {
 	m := &meter{ctx: ctx, port: port, hexPayload: cfg.HexPayload}
 	m.source = &serialReader{meter: m}
 	m.reader = bufio.NewReader(m.source)
+	if auto {
+		if err := m.identify(); err != nil {
+			return fmt.Errorf("ポート %q の Wi-SUN モジュールを確認できません: %w", path, err)
+		}
+		log.Info("Wi-SUN USB アダプターを検出しました", "port", path)
+	}
 	log.Info("スマートメーターを検索しています")
 	if err := m.connect(cfg); err != nil {
 		return err

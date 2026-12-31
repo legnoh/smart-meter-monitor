@@ -1,4 +1,6 @@
-port = "/dev/cu.usbserial-XXXX"
+port = "auto"
+# 同じ種類の USB アダプターが複数ある場合に指定
+# usb_serial = "XXXXXXXX"
 route_id = "00000000000000000000000000000000"
 route_password = "REPLACE_ME12"
 discord_webhook = "https://discord.com/api/webhooks/000000000000000000/REPLACE_ME"
