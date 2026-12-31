@@ -9,7 +9,7 @@ RS-WSUHA-P、送配電会社から発行された Bルート認証 ID とパス�
 ```sh
 CGO_ENABLED=0 go build -trimpath -o smart-meter-monitor .
 ./smart-meter-monitor --list-ports
-(umask 077; cp -n config.example.toml config.toml)
+./smart-meter-monitor init
 ```
 
 | 設定 | 内容 |
@@ -22,12 +22,14 @@ CGO_ENABLED=0 go build -trimpath -o smart-meter-monitor .
 | `rtscts` | Go 版はモジュール側の RTS/CTS を無効にして `false` を指定 |
 | `hex_payload` | ERXUDP を 16 進テキストで出力する設定なら `true`。バイナリ出力なら `false` |
 
-認証情報と Webhook URL は権限を 600 にした設定ファイルへ保存してください。アプリはモジュールの UART や ERXUDP 出力形式の保存設定を書き換えません。
+`init` が表示した設定ファイルに認証情報と Webhook URL を入力します。作成時のファイル権限は 600 で、再度 `init` を実行しても既存の設定を上書きしません。アプリはモジュールの UART や ERXUDP 出力形式の保存設定を書き換えません。
 
 ```sh
-./smart-meter-monitor --check-config
-./smart-meter-monitor
+./smart-meter-monitor start --check-config
+./smart-meter-monitor start
 ```
+
+`start` はフォアグラウンドで監視を続けます。Homebrew 以外でインストールした場合、既定の設定先は macOS では `~/Library/Application Support/smart-meter-monitor/config.toml`、Linux では `${XDG_CONFIG_HOME:-$HOME/.config}/smart-meter-monitor/config.toml` です。別の設定先を使う場合は `init` と `start` の両方に `--config PATH` を指定します。作業ディレクトリの既存の設定は `start --config ./config.toml` で引き続き利用できます。
 
 - しきい値を超えた最初の計測で通知します。しきい値以下に戻ると、次の超過で再度通知します。
 - 通知の送信が失敗すると、次の計測でも超過していれば再試行します。メーターとの通信が途切れた場合は再接続します。
@@ -37,17 +39,16 @@ CGO_ENABLED=0 go build -trimpath -o smart-meter-monitor .
 
 ```sh
 brew install legnoh/tap/smart-meter-monitor
-config_dir="$(brew --prefix)/etc/smart-meter-monitor"
-(umask 077; cp -n "$config_dir/config.example.toml" "$config_dir/config.toml")
+smart-meter-monitor init
 smart-meter-monitor --list-ports
 ```
 
-`$config_dir/config.toml` にポート、Bルート認証情報、Discord Webhook URL を入力します。Linux で `/dev/serial/by-id/` に対象のリンクがあれば、抜き差しに備えてそのパスを `port` に指定できます。Linux ではサービスを起動するユーザーにポートの読み書き権限が必要です。Debian や Ubuntu でポートのグループが `dialout` の場合は、ユーザーをそのグループに追加し、ログインし直します。
+`$(brew --prefix)/etc/smart-meter-monitor/config.toml` にポート、Bルート認証情報、Discord Webhook URL を入力します。Linux で `/dev/serial/by-id/` に対象のリンクがあれば、抜き差しに備えてそのパスを `port` に指定できます。Linux ではサービスを起動するユーザーにポートの読み書き権限が必要です。Debian や Ubuntu でポートのグループが `dialout` の場合は、ユーザーをそのグループに追加し、ログインし直します。
 
 手動で監視を実行している場合は終了してから、サービスを起動します。
 
 ```sh
-smart-meter-monitor --config "$config_dir/config.toml" --check-config
+smart-meter-monitor start --check-config
 brew services start legnoh/tap/smart-meter-monitor
 brew services info legnoh/tap/smart-meter-monitor
 tail -f "$(brew --prefix)/var/log/smart-meter-monitor.log"

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -14,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"syscall"
@@ -171,12 +173,77 @@ func session(ctx context.Context, cfg config, notified *bool) error {
 	return ctx.Err()
 }
 
+//go:embed config.example.toml
+var exampleConfig []byte
+
+func defaultConfigPath() (string, error) {
+	// A Homebrew executable resolves to PREFIX/Cellar/smart-meter-monitor/VERSION/bin.
+	if exe, err := os.Executable(); err == nil {
+		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+			bin := filepath.Dir(resolved)
+			formula := filepath.Dir(filepath.Dir(bin))
+			cellars := filepath.Dir(formula)
+			if filepath.Base(bin) == "bin" && filepath.Base(formula) == "smart-meter-monitor" && filepath.Base(cellars) == "Cellar" {
+				return filepath.Join(filepath.Dir(cellars), "etc", "smart-meter-monitor", "config.toml"), nil
+			}
+		}
+	}
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("設定ディレクトリを特定できません。--config で指定してください: %w", err)
+	}
+	return filepath.Join(dir, "smart-meter-monitor", "config.toml"), nil
+}
+
+func initConfig(path string) (bool, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return false, err
+	}
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if errors.Is(err, os.ErrExist) {
+		info, statErr := os.Stat(path)
+		if statErr == nil && info.Mode().IsRegular() {
+			return false, nil
+		}
+		return false, err
+	}
+	if err != nil {
+		return false, err
+	}
+	_, writeErr := file.Write(exampleConfig)
+	if err := errors.Join(writeErr, file.Close()); err != nil {
+		return false, errors.Join(err, os.Remove(path))
+	}
+	return true, nil
+}
+
 func main() {
-	path := flag.String("config", "config.toml", "設定ファイルのパス")
-	list := flag.Bool("list-ports", false, "シリアルポートを表示して終了")
-	check := flag.Bool("check-config", false, "設定ファイルを検証して終了")
-	flag.Parse()
-	if *list {
+	args := os.Args[1:]
+	command := ""
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		command, args = args[0], args[1:]
+	}
+	if command != "" && command != "init" && command != "start" {
+		log.Fatalf("不明なコマンド %q。init または start を指定してください", command)
+	}
+	options := flag.NewFlagSet("smart-meter-monitor "+command, flag.ExitOnError)
+	options.Usage = func() {
+		fmt.Fprintln(options.Output(), "使用法: smart-meter-monitor init [--config PATH]")
+		fmt.Fprintln(options.Output(), "        smart-meter-monitor start [--config PATH] [--check-config]")
+		fmt.Fprintln(options.Output(), "        smart-meter-monitor --list-ports")
+		options.PrintDefaults()
+	}
+	path := options.String("config", "", "設定ファイルのパス")
+	var list, check bool
+	if command != "init" {
+		options.BoolVar(&list, "list-ports", false, "シリアルポートを表示して終了")
+		options.BoolVar(&check, "check-config", false, "設定ファイルを検証して終了")
+	}
+	options.Parse(args)
+	if options.NArg() != 0 {
+		log.Fatal("余分な引数があります。--help で使用法を確認してください")
+	}
+	if list {
 		ports, err := serial.GetPortsList()
 		if err != nil {
 			log.Fatal(err)
@@ -186,14 +253,45 @@ func main() {
 		}
 		return
 	}
+	if *path == "" {
+		if command == "" {
+			// Preserve the previous default for scripts without a subcommand.
+			*path = "config.toml"
+		} else {
+			var err error
+			*path, err = defaultConfigPath()
+			if err != nil {
+				log.Fatal(err)
+			}
+		}
+	}
+	if command == "init" {
+		created, err := initConfig(*path)
+		if err != nil {
+			log.Fatalf("設定ファイルを初期化できません: %v", err)
+		}
+		if created {
+			fmt.Printf("設定ファイルを作成しました: %s\n", *path)
+		} else {
+			fmt.Printf("既存の設定ファイルがあります: %s\n", *path)
+		}
+		return
+	}
 	cfg, err := loadConfig(*path)
+	if errors.Is(err, os.ErrNotExist) {
+		log.Fatalf("%v。先に init を実行してください", err)
+	}
 	if err != nil {
 		log.Fatal(err)
 	}
-	if *check {
+	if check {
 		fmt.Println("設定ファイルの形式は正常です")
 		return
 	}
+	monitor(cfg)
+}
+
+func monitor(cfg config) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	notified := false
